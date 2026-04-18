@@ -1,0 +1,573 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  LayoutDashboard, CreditCard, Landmark, Wallet, PlusCircle, 
+  TrendingUp, TrendingDown, BrainCircuit, RefreshCw, Activity,
+  Zap, ChevronDown, Clock, ShieldAlert, ReceiptText, Calendar,
+  Trash2, ArrowUpCircle, ArrowDownCircle, Sparkles, Lightbulb,
+  User, Save, Edit3, X, CheckCircle2, Target, Bot, MessageSquareText
+} from 'lucide-react';
+
+const App = () => {
+  // --- STATE MANAGEMENT ---
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [showSaveNotification, setShowSaveNotification] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  
+  const apiKey = ""; // API Key environment provides this
+
+  // Data States
+  const [incomes, setIncomes] = useState([
+    { id: 1, source: 'Thu nhập kinh doanh', amount: 45000000, note: 'Lợi nhuận hệ thống', date: '2024-03-05', month: 3 },
+    { id: 2, source: 'Thưởng dự án', amount: 15000000, note: 'KPI quý 1', date: '2024-03-20', month: 3 }
+  ]);
+  
+  const [expenses, setExpenses] = useState([
+    { id: 1, category: 'Tiền thuê nhà/Trả góp', amount: 10000000, type: 'fixed', note: 'Thanh toán chung cư', detail: 'Căn hộ P7-03', date: '2024-03-01', month: 3 },
+    { id: 2, category: 'Ăn uống & Cafe', amount: 5000000, type: 'variable', note: 'Tiệc cuối tuần', detail: 'Tiếp khách đối tác', date: '2024-03-05', month: 3 }
+  ]);
+
+  const [creditCards, setCreditCards] = useState([
+    { id: 1, bank: 'VIB', statementAmount: 15000000, totalDebt: 45000000, minPayment: 750000, dueDate: '2024-03-25', month: 3 }
+  ]);
+
+  const [loans, setLoans] = useState([
+    { id: 1, bank: 'Vietcombank', currentDebt: 400000000, monthlyPayment: 9500000, dueDate: '2024-03-15', month: 3 }
+  ]);
+
+  // --- FORM STATES ---
+  const [editingId, setEditingId] = useState(null);
+  
+  // Forms
+  const [incSource, setIncSource] = useState('');
+  const [incAmount, setIncAmount] = useState('');
+  const [incNote, setIncNote] = useState('');
+  const [expType, setExpType] = useState('variable');
+  const [expCategory, setExpCategory] = useState('');
+  const [expAmount, setExpAmount] = useState('');
+  const [expNote, setExpNote] = useState('');
+  const [expDetail, setExpDetail] = useState('');
+  const [cardBank, setCardBank] = useState('');
+  const [cardStatement, setCardStatement] = useState('');
+  const [cardTotalDebt, setCardTotalDebt] = useState('');
+  const [cardMinPayment, setCardMinPayment] = useState('');
+  const [cardDueDate, setCardDueDate] = useState('');
+  const [loanBank, setLoanBank] = useState('');
+  const [loanDebt, setLoanDebt] = useState('');
+  const [loanPayment, setLoanPayment] = useState('');
+  const [loanDueDate, setLoanDueDate] = useState('');
+
+  // --- OPTIONS ---
+  const incomeSourceOptions = ['Thu nhập kinh doanh', 'Lương cố định', 'Thưởng dự án', 'Đầu tư', 'Khác'];
+  const expenseCategoryOptions = {
+    fixed: ['Tiền thuê nhà/Trả góp', 'Điện nước & Internet', 'Bảo hiểm', 'Học phí', 'Phí quản lý'],
+    variable: ['Ăn uống & Cafe', 'Mua sắm', 'Giao thông', 'Sức khỏe', 'Giải trí', 'Tiền hàng']
+  };
+  const bankOptions = ['VIB', 'Techcombank', 'Vietcombank', 'HSBC', 'VPBank', 'MB Bank', 'ACB', 'TPBank'];
+
+  // --- CALCULATIONS ---
+  const filteredIncomes = useMemo(() => incomes.filter(i => i.month === Number(selectedMonth)), [incomes, selectedMonth]);
+  const filteredExpenses = useMemo(() => expenses.filter(e => e.month === Number(selectedMonth)), [expenses, selectedMonth]);
+  const filteredCards = useMemo(() => creditCards.filter(c => c.month === Number(selectedMonth)), [creditCards, selectedMonth]);
+  const filteredLoans = useMemo(() => loans.filter(l => l.month === Number(selectedMonth)), [loans, selectedMonth]);
+
+  const totalIncome = useMemo(() => filteredIncomes.reduce((sum, item) => sum + Number(item.amount), 0), [filteredIncomes]);
+  const totalExpense = useMemo(() => filteredExpenses.reduce((sum, item) => sum + Number(item.amount), 0), [filteredExpenses]);
+  const totalCardStatement = useMemo(() => filteredCards.reduce((sum, c) => sum + Number(c.statementAmount), 0), [filteredCards]);
+  const totalCardDebt = useMemo(() => filteredCards.reduce((sum, c) => sum + Number(c.totalDebt), 0), [filteredCards]);
+  const totalMonthlyLoanPayment = useMemo(() => filteredLoans.reduce((sum, l) => sum + Number(l.monthlyPayment), 0), [filteredLoans]);
+  const totalRemainingLoanDebt = useMemo(() => filteredLoans.reduce((sum, l) => sum + Number(l.currentDebt), 0), [filteredLoans]);
+
+  const formatCurrency = (val) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+
+  // --- CHART HELPERS ---
+  const getChartData = (data, totalValue, keyLabel, valueKey = 'amount') => {
+    if (totalValue <= 0) return [];
+    const groups = data.reduce((acc, curr) => {
+      acc[curr[keyLabel]] = (acc[curr[keyLabel]] || 0) + Number(curr[valueKey]);
+      return acc;
+    }, {});
+    
+    let cumulativePercent = 0;
+    const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#06b6d4', '#f97316'];
+    
+    return Object.entries(groups).map(([name, value], index) => {
+      const percent = (value / totalValue) * 100;
+      const startPercent = cumulativePercent;
+      cumulativePercent += percent;
+      return { name, value, percent, startPercent, color: colors[index % colors.length] };
+    });
+  };
+
+  const getCoordinatesForPercent = (percent) => {
+    const x = Math.cos(2 * Math.PI * percent);
+    const y = Math.sin(2 * Math.PI * percent);
+    return [x, y];
+  };
+
+  const incomeChartData = useMemo(() => getChartData(filteredIncomes, totalIncome, 'source'), [filteredIncomes, totalIncome]);
+  const expenseChartData = useMemo(() => getChartData(filteredExpenses, totalExpense, 'category'), [filteredExpenses, totalExpense]);
+  const cardStatementChartData = useMemo(() => getChartData(filteredCards, totalCardStatement, 'bank', 'statementAmount'), [filteredCards, totalCardStatement]);
+  const cardDebtChartData = useMemo(() => getChartData(filteredCards, totalCardDebt, 'bank', 'totalDebt'), [filteredCards, totalCardDebt]);
+  const loanPaymentChartData = useMemo(() => getChartData(filteredLoans, totalMonthlyLoanPayment, 'bank', 'monthlyPayment'), [filteredLoans, totalMonthlyLoanPayment]);
+  const loanTotalDebtChartData = useMemo(() => getChartData(filteredLoans, totalRemainingLoanDebt, 'bank', 'currentDebt'), [filteredLoans, totalRemainingLoanDebt]);
+
+  // --- AI ANALYSIS LOGIC ---
+  const analyzeFinanceWithAI = async () => {
+    setIsAnalyzing(true);
+    const dataSummary = `
+      Tháng: ${selectedMonth}
+      Tổng thu: ${formatCurrency(totalIncome)}
+      Tổng chi: ${formatCurrency(totalExpense)}
+      Chi tiết chi tiêu: ${filteredExpenses.map(e => `${e.category}: ${formatCurrency(e.amount)}`).join(', ')}
+      Nợ thẻ cần thanh toán: ${formatCurrency(totalCardStatement)} (Tổng dư nợ thẻ: ${formatCurrency(totalCardDebt)})
+      Nợ vay cần trả: ${formatCurrency(totalMonthlyLoanPayment)} (Tổng dư nợ vay: ${formatCurrency(totalRemainingLoanDebt)})
+    `;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Hãy đóng vai cố vấn tài chính chuyên nghiệp cho Sếp Anytai. Dựa trên dữ liệu tài chính tháng ${selectedMonth} sau: ${dataSummary}. Hãy phân tích ngắn gọn sức khỏe tài chính, cảnh báo các rủi ro nếu có, và đưa ra 3 lời khuyên chiến lược để tối ưu dòng tiền.` }] }]
+        })
+      });
+      const result = await response.json();
+      setAiAnalysis(result.candidates?.[0]?.content?.parts?.[0]?.text || "Không thể kết nối với trí tuệ Gemini lúc này.");
+    } catch (error) {
+      setAiAnalysis("Lỗi hệ thống khi phân tích dữ liệu.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  // --- HANDLERS ---
+  const handleUpdateDatabase = () => {
+    setShowSaveNotification(true);
+    setTimeout(() => setShowSaveNotification(false), 3000);
+  };
+
+  const handleAddIncome = () => {
+    if (!incSource || !incAmount) return;
+    const item = { id: editingId || Date.now(), source: incSource, amount: Number(incAmount), note: incNote, month: selectedMonth, date: new Date().toISOString().split('T')[0] };
+    if (editingId) {
+      setIncomes(incomes.map(i => i.id === editingId ? item : i));
+      setEditingId(null);
+    } else {
+      setIncomes([...incomes, item]);
+    }
+    setIncSource(''); setIncAmount(''); setIncNote('');
+  };
+
+  const handleAddExpense = () => {
+    if (!expCategory || !expAmount) return;
+    const item = { id: editingId || Date.now(), category: expCategory, amount: Number(expAmount), type: expType, note: expNote, detail: expDetail, month: selectedMonth, date: new Date().toISOString().split('T')[0] };
+    if (editingId) {
+      setExpenses(expenses.map(e => e.id === editingId ? item : e));
+      setEditingId(null);
+    } else {
+      setExpenses([...expenses, item]);
+    }
+    setExpCategory(''); setExpAmount(''); setExpNote(''); setExpDetail('');
+  };
+
+  const handleAddCard = () => {
+    if (!cardBank || !cardStatement) return;
+    setCreditCards([...creditCards, { id: Date.now(), bank: cardBank, statementAmount: Number(cardStatement), totalDebt: Number(cardTotalDebt), minPayment: Number(cardMinPayment), dueDate: cardDueDate, month: selectedMonth }]);
+    setCardBank(''); setCardStatement(''); setCardTotalDebt(''); setCardMinPayment(''); setCardDueDate('');
+  };
+
+  const handleAddLoan = () => {
+    if (!loanBank || !loanPayment) return;
+    setLoans([...loans, { id: Date.now(), bank: loanBank, currentDebt: Number(loanDebt), monthlyPayment: Number(loanPayment), dueDate: loanDueDate, month: selectedMonth }]);
+    setLoanBank(''); setLoanDebt(''); setLoanPayment(''); setLoanDueDate('');
+  };
+
+  const handleDelete = (type, id) => {
+    if (type === 'income') setIncomes(incomes.filter(i => i.id !== id));
+    if (type === 'expense') setExpenses(expenses.filter(e => e.id !== id));
+    if (type === 'card') setCreditCards(creditCards.filter(c => c.id !== id));
+    if (type === 'loan') setLoans(loans.filter(l => l.id !== id));
+  };
+
+  // --- REUSABLE PIE CHART COMPONENT ---
+  const SimplePieChart = ({ data, title }) => (
+    <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col items-center">
+      <h3 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-6">{title}</h3>
+      <div className="relative w-32 h-32 mb-6">
+        <svg viewBox="-1.2 -1.2 2.4 2.4" className="transform -rotate-90 w-full h-full">
+          {data.map((s, i) => {
+            const [sx, sy] = getCoordinatesForPercent(s.startPercent/100);
+            const [ex, ey] = getCoordinatesForPercent((s.startPercent + s.percent)/100);
+            const mid = (s.startPercent + s.percent/2)/100;
+            const [lx, ly] = getCoordinatesForPercent(mid);
+            return (
+              <g key={i}>
+                <path d={`M ${sx} ${sy} A 1 1 0 ${s.percent > 50 ? 1 : 0} 1 ${ex} ${ey} L 0 0`} fill={s.color} />
+                {s.percent > 5 && <text x={lx*0.75} y={ly*0.75} fill="white" fontSize="0.14" fontWeight="900" textAnchor="middle" transform={`rotate(90, ${lx*0.75}, ${ly*0.75})`}>{s.percent.toFixed(0)}%</text>}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="w-full grid grid-cols-2 gap-2">
+        {data.slice(0, 4).map((s, i) => (
+          <div key={i} className="flex items-center gap-1 bg-slate-50 p-1.5 rounded-lg">
+            <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{backgroundColor: s.color}}></div>
+            <span className="text-[8px] font-bold truncate text-slate-500">{s.name}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col md:flex-row font-sans text-slate-900">
+      {/* Toast */}
+      {showSaveNotification && (
+        <div className="fixed top-6 right-6 z-50 animate-in fade-in slide-in-from-top-4">
+          <div className="bg-emerald-600 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
+            <CheckCircle2 size={20} />
+            <span className="font-bold text-sm">Hệ thống đã đồng bộ dữ liệu!</span>
+          </div>
+        </div>
+      )}
+
+      {/* Sidebar */}
+      <aside className="w-full md:w-72 bg-[#020617] text-white p-8 flex flex-col gap-8 shrink-0 border-r border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="bg-indigo-600 p-2.5 rounded-2xl shadow-lg">
+            <BrainCircuit size={24} />
+          </div>
+          <div>
+            <h1 className="font-black text-xl tracking-tight uppercase leading-none">Cá nhân</h1>
+            <p className="text-emerald-400 text-[9px] font-black tracking-[0.2em] uppercase mt-1 italic">Tài chính</p>
+          </div>
+        </div>
+
+        <nav className="flex flex-col gap-1">
+          {[
+            { id: 'dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
+            { id: 'income', icon: TrendingUp, label: 'Thu nhập' },
+            { id: 'expenses', icon: TrendingDown, label: 'Chi tiêu' },
+            { id: 'cards', icon: CreditCard, label: 'Thẻ tín dụng' },
+            { id: 'loans', icon: Landmark, label: 'Khoản nợ' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => { setActiveTab(item.id); setEditingId(null); }}
+              className={`flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${
+                activeTab === item.id ? 'bg-indigo-600 shadow-xl shadow-indigo-900/40' : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
+              }`}
+            >
+              <item.icon size={18} />
+              <span className="font-bold text-sm tracking-wide">{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-auto p-5 rounded-3xl bg-slate-900/50 border border-slate-800">
+          <label className="text-[10px] font-black text-slate-500 uppercase block mb-3 text-center tracking-widest">Kỳ báo cáo</label>
+          <div className="relative">
+            <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="w-full bg-slate-950 border-none rounded-xl p-3 font-black text-indigo-400 outline-none appearance-none text-center cursor-pointer">
+              {[...Array(12)].map((_, i) => <option key={i+1} value={i+1}>THÁNG {i+1} / 2026</option>)}
+            </select>
+            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-6 md:p-10 overflow-y-auto">
+        <div className="max-w-6xl mx-auto">
+          {/* Top Bar */}
+          <div className="flex justify-between items-center mb-10">
+            <div>
+              <h2 className="text-3xl font-black text-slate-900 italic uppercase flex items-center gap-3">
+                {activeTab === 'dashboard' && 'Phân tích dòng tiền'}
+                {activeTab === 'income' && 'Nguồn thu chiến lược'}
+                {activeTab === 'expenses' && 'Kiểm soát chi tiêu'}
+                {activeTab === 'cards' && 'Quản trị tín dụng'}
+                {activeTab === 'loans' && 'Quản lý khoản vay'}
+              </h2>
+              <p className="text-slate-500 font-bold mt-1 flex items-center gap-2">
+                <Target size={16} className="text-indigo-500" />Quản lý tài chính cá nhân
+              </p>
+            </div>
+            <button onClick={handleUpdateDatabase} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase shadow-xl shadow-indigo-200 active:scale-95 transition-all">
+              <Save size={18} /> Cập nhật dữ liệu
+            </button>
+          </div>
+
+          {/* DASHBOARD */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-8 animate-in fade-in duration-500">
+               <div className="bg-indigo-900 text-white p-8 rounded-[3rem] shadow-2xl relative overflow-hidden">
+                  <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+                     <div className="space-y-2">
+                        <div className="text-[10px] font-black uppercase text-indigo-300 tracking-widest">Dòng tiền ròng</div>
+                        <div className="text-4xl font-black">{formatCurrency(totalIncome - totalExpense)}</div>
+                     </div>
+                     <div className="space-y-2">
+                        <div className="text-[10px] font-black uppercase text-indigo-300 tracking-widest">Tổng nợ phải trả tháng này</div>
+                        <div className="text-4xl font-black text-amber-400">{formatCurrency(totalMonthlyLoanPayment + totalCardStatement)}</div>
+                     </div>
+                     <div className="space-y-2 flex flex-col justify-end">
+                        <button 
+                          onClick={analyzeFinanceWithAI}
+                          disabled={isAnalyzing}
+                          className="flex items-center justify-center gap-3 bg-white/10 hover:bg-white/20 p-4 rounded-2xl border border-white/20 transition-all active:scale-95"
+                        >
+                          {isAnalyzing ? <RefreshCw className="animate-spin" size={20} /> : <Bot size={20} className="text-emerald-400" />}
+                          <span className="font-black text-xs uppercase tracking-tighter">Phân tích trí tuệ AI</span>
+                        </button>
+                     </div>
+                  </div>
+                  <Sparkles className="absolute -right-10 -bottom-10 w-64 h-64 text-white/5 rotate-12" />
+               </div>
+
+               {aiAnalysis && (
+                 <div className="bg-white p-8 rounded-[2.5rem] border border-indigo-100 shadow-sm animate-in slide-in-from-top-4">
+                   <div className="flex items-center gap-3 mb-4 text-indigo-600">
+                      <MessageSquareText size={24} />
+                      <h4 className="font-black text-sm uppercase italic">Bản tin cố vấn Gemini</h4>
+                   </div>
+                   <div className="text-slate-600 text-sm leading-relaxed whitespace-pre-wrap font-medium">
+                     {aiAnalysis}
+                   </div>
+                 </div>
+               )}
+
+               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {[
+                    { title: 'TỔNG THU', value: totalIncome, color: 'text-emerald-500', icon: ArrowUpCircle },
+                    { title: 'TỔNG CHI', value: totalExpense, color: 'text-rose-500', icon: ArrowDownCircle },
+                    { title: 'TRẢ GÓP THẺ', value: totalCardStatement, color: 'text-amber-500', icon: CreditCard },
+                    { title: 'TRẢ NỢ VAY', value: totalMonthlyLoanPayment, color: 'text-indigo-500', icon: Landmark },
+                  ].map((p, i) => (
+                    <div key={i} className="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{p.title}</p>
+                      <div className={`text-xl font-black ${p.color}`}>{formatCurrency(p.value)}</div>
+                    </div>
+                  ))}
+               </div>
+            </div>
+          )}
+
+          {/* INCOME */}
+          {activeTab === 'income' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-right-4">
+               <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white p-8 rounded-[2.5rem] shadow-sm space-y-5 border border-slate-100">
+                    <h3 className="text-sm font-black uppercase italic text-indigo-600">
+                      {editingId ? 'Cập nhật nguồn thu' : 'Thêm nguồn thu mới'}
+                    </h3>
+                    <div className="space-y-4">
+                      <select value={incSource} onChange={e => setIncSource(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-bold text-sm">
+                        <option value="">-- Chọn nguồn thu --</option>
+                        {incomeSourceOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <input type="number" value={incAmount} onChange={e => setIncAmount(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-black text-lg text-emerald-600" placeholder="Số tiền thu nhập..." />
+                      <textarea value={incNote} onChange={e => setIncNote(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none text-sm" placeholder="Ghi chú nguồn thu..." />
+                      <button onClick={handleAddIncome} className="w-full py-4 bg-emerald-600 text-white rounded-2xl font-black uppercase text-xs shadow-xl active:scale-95 transition-all">
+                        {editingId ? 'Cập nhật dữ liệu' : 'Ghi nhận thu nhập'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="p-6 bg-slate-50 border-b border-slate-100 font-black text-[10px] uppercase text-slate-400">Danh sách thu nhập tháng {selectedMonth}</div>
+                    <div className="divide-y divide-slate-50">
+                      {filteredIncomes.map(i => (
+                        <div key={i.id} className="p-6 flex justify-between items-center hover:bg-slate-50 group">
+                          <div className="flex items-center gap-4">
+                            <div className="p-3 bg-emerald-50 text-emerald-500 rounded-2xl"><TrendingUp size={20}/></div>
+                            <div>
+                              <div className="font-black text-slate-800 text-sm uppercase italic">{i.source}</div>
+                              <div className="text-[10px] text-slate-400 font-bold uppercase">{i.date}</div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <div className="font-black text-emerald-600">{formatCurrency(i.amount)}</div>
+                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button onClick={() => { setEditingId(i.id); setIncSource(i.source); setIncAmount(i.amount); setIncNote(i.note); }} className="p-2 text-indigo-400 hover:text-indigo-600"><Edit3 size={16}/></button>
+                              <button onClick={() => handleDelete('income', i.id)} className="p-2 text-slate-300 hover:text-rose-500"><Trash2 size={16}/></button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+               </div>
+               <div className="lg:col-span-5">
+                  <SimplePieChart data={incomeChartData} title="Tỷ trọng nguồn thu (%)" />
+               </div>
+            </div>
+          )}
+
+          {/* EXPENSES */}
+          {activeTab === 'expenses' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-right-4">
+               <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white p-8 rounded-[2.5rem] shadow-sm space-y-5 border border-slate-100">
+                    <div className="flex gap-2 p-1 bg-slate-100 rounded-2xl">
+                      {['variable', 'fixed'].map(t => (
+                        <button key={t} onClick={() => setExpType(t)} className={`flex-1 py-2 rounded-xl font-black text-[10px] uppercase transition-all ${expType === t ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>
+                          {t === 'variable' ? 'Chi biến đổi' : 'Chi cố định'}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <select value={expCategory} onChange={e => setExpCategory(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-bold text-sm">
+                        <option value="">-- Danh mục --</option>
+                        {expenseCategoryOptions[expType].map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <input type="number" value={expAmount} onChange={e => setExpAmount(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-black text-lg text-rose-600" placeholder="Số tiền..." />
+                    </div>
+                    <input type="text" value={expDetail} onChange={e => setExpDetail(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-bold text-sm" placeholder="Chi tiết khoản chi..." />
+                  
+                    <button onClick={handleAddExpense} className="w-full py-4 bg-rose-600 text-white rounded-2xl font-black uppercase text-xs shadow-xl active:scale-95 transition-all">
+                      {editingId ? 'Cập nhật khoản chi' : 'Ghi nhận chi phí'}
+                    </button>
+                  </div>
+                  <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="divide-y divide-slate-50">
+                      {filteredExpenses.map(e => (
+                        <div key={e.id} className="p-6 flex justify-between items-center group hover:bg-slate-50">
+                          <div className="flex items-center gap-4">
+                            <div className={`p-3 rounded-2xl ${e.type === 'fixed' ? 'bg-indigo-50 text-indigo-500' : 'bg-rose-50 text-rose-500'}`}>
+                              <ReceiptText size={20} />
+                            </div>
+                            <div>
+                              <div className="font-black text-slate-800 text-sm uppercase italic leading-none mb-1">{e.category}</div>
+                              {e.detail && <div className="text-[11px] font-bold text-slate-500 italic">[{e.detail}]</div>}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <div className="text-right">
+                              <div className="font-black text-rose-600">{formatCurrency(e.amount)}</div>
+                              <div className="text-[9px] font-bold text-slate-300 uppercase">{e.date}</div>
+                            </div>
+                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button onClick={() => { setEditingId(e.id); setExpCategory(e.category); setExpAmount(e.amount); setExpDetail(e.detail || ''); setExpNote(e.note || ''); setExpType(e.type); }} className="p-2 text-indigo-400 hover:text-indigo-600"><Edit3 size={16}/></button>
+                              <button onClick={() => handleDelete('expense', e.id)} className="p-2 text-slate-300 hover:text-rose-500"><Trash2 size={16}/></button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+               </div>
+               <div className="lg:col-span-5">
+                  <SimplePieChart data={expenseChartData} title="Cấu trúc chi phí (%)" />
+               </div>
+            </div>
+          )}
+
+          {/* CREDIT CARDS */}
+          {activeTab === 'cards' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-right-4">
+               <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white p-8 rounded-[2.5rem] shadow-sm space-y-5 border border-slate-100">
+                    <h3 className="text-sm font-black uppercase italic text-amber-600">Thanh toán & Dư nợ thẻ</h3>
+                    <div className="space-y-4">
+                      <select value={cardBank} onChange={e => setCardBank(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-bold text-sm">
+                        <option value="">-- Chọn ngân hàng --</option>
+                        {bankOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <input type="number" value={cardTotalDebt} onChange={e => setCardTotalDebt(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-black text-lg text-slate-700" placeholder="Tổng dư nợ thẻ hiện tại..." />
+                      <div className="grid grid-cols-2 gap-4">
+                        <input type="number" value={cardStatement} onChange={e => setCardStatement(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-black text-amber-600" placeholder="Số tiền cần thanh toán..." />
+                        <input type="date" value={cardDueDate} onChange={e => setCardDueDate(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-bold" />
+                      </div>
+                      <button onClick={handleAddCard} className="w-full py-4 bg-amber-500 text-white rounded-2xl font-black uppercase text-xs shadow-xl active:scale-95 transition-all">Ghi nhận dư nợ & Thanh toán</button>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="divide-y divide-slate-50">
+                      {filteredCards.map(c => (
+                        <div key={c.id} className="p-6 flex justify-between items-center group hover:bg-slate-50">
+                          <div className="flex items-center gap-4">
+                             <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl"><CreditCard size={20}/></div>
+                             <div>
+                                <div className="font-black text-slate-800 text-sm uppercase italic">{c.bank}</div>
+                                <div className="text-[10px] text-slate-400 font-bold uppercase">Tổng nợ: {formatCurrency(c.totalDebt)}</div>
+                             </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                             <div className="text-right">
+                                <div className="font-black text-amber-600">{formatCurrency(c.statementAmount)}</div>
+                                <div className="text-[9px] font-bold text-slate-300 uppercase">Hạn: {c.dueDate}</div>
+                             </div>
+                             <button onClick={() => handleDelete('card', c.id)} className="p-2 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={16}/></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+               </div>
+               <div className="lg:col-span-5 space-y-6">
+                  <SimplePieChart data={cardStatementChartData} title="Tỷ trọng số tiền cần thanh toán (%)" />
+                  <SimplePieChart data={cardDebtChartData} title="Tỷ trọng tổng dư nợ thẻ (%)" />
+               </div>
+            </div>
+          )}
+
+          {/* LOANS */}
+          {activeTab === 'loans' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in slide-in-from-right-4">
+               <div className="lg:col-span-7 space-y-6">
+                  <div className="bg-white p-8 rounded-[2.5rem] shadow-sm space-y-5 border border-slate-100">
+                    <h3 className="text-sm font-black uppercase italic text-indigo-600">Quản lý nợ & Trả gốc tháng</h3>
+                    <div className="space-y-4">
+                      <select value={loanBank} onChange={e => setLoanBank(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-bold text-sm">
+                        <option value="">-- Tổ chức tín dụng --</option>
+                        {bankOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <input type="number" value={loanDebt} onChange={e => setLoanDebt(e.target.value)} className="w-full p-4 rounded-2xl bg-slate-50 border-none font-black text-lg text-slate-700" placeholder="Tổng dư nợ còn lại..." />
+                      <div className="grid grid-cols-2 gap-4">
+                        <input type="number" value={loanPayment} onChange={e => setLoanPayment(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-black text-indigo-600" placeholder="Số tiền cần trả tháng này..." />
+                        <input type="date" value={loanDueDate} onChange={e => setLoanDueDate(e.target.value)} className="p-4 rounded-2xl bg-slate-50 border-none font-bold" />
+                      </div>
+                      <button onClick={handleAddLoan} className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase text-xs shadow-xl active:scale-95 transition-all">Cập nhật dư nợ vay</button>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div className="divide-y divide-slate-50">
+                      {filteredLoans.map(l => (
+                        <div key={l.id} className="p-6 flex justify-between items-center group hover:bg-slate-50">
+                          <div className="flex items-center gap-4">
+                             <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl"><Landmark size={20}/></div>
+                             <div>
+                                <div className="font-black text-slate-800 text-sm uppercase italic">{l.bank}</div>
+                                <div className="text-[10px] text-slate-400 font-bold uppercase">Tổng nợ gốc: {formatCurrency(l.currentDebt)}</div>
+                             </div>
+                          </div>
+                          <div className="flex items-center gap-4">
+                             <div className="text-right">
+                                <div className="font-black text-indigo-600">{formatCurrency(l.monthlyPayment)}</div>
+                                <div className="text-[9px] font-bold text-slate-300 uppercase">Hạn: {l.dueDate}</div>
+                             </div>
+                             <button onClick={() => handleDelete('loan', l.id)} className="p-2 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={16}/></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+               </div>
+               <div className="lg:col-span-5 space-y-6">
+                  <SimplePieChart data={loanPaymentChartData} title="Tỷ trọng số tiền cần trả (%)" />
+                  <SimplePieChart data={loanTotalDebtChartData} title="Tỷ trọng tổng dư nợ còn lại (%)" />
+               </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default App;
